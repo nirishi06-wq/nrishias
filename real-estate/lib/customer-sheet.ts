@@ -33,7 +33,7 @@ export type Customer = {
 };
 
 export type SheetResult =
-  | { ok: true; customers: Customer[]; via: "api" | "csv"; fetchedAt: Date }
+  | { ok: true; customers: Customer[]; via: "api" | "csv" | "published"; fetchedAt: Date }
   | { ok: false; reason: "not_configured" | "error"; message: string };
 
 const RANGE = "Customers!A:N";
@@ -59,7 +59,9 @@ export async function loadCustomers(): Promise<SheetResult> {
       if (!res.ok) throw new Error(`Google answered ${res.status} for the published CSV link.`);
       const text = await res.text();
       if (text.trimStart().startsWith("<")) throw new Error("The link gave a web page, not CSV. Publish the Customers tab as CSV.");
-      return { ok: true, customers: toCustomers(parseCsv(text)), via: "csv", fetchedAt: new Date() };
+      // A "Publish to web" link (…/pub) lags a few minutes; an /export link is live.
+      const via = /\/pub(html)?$/.test(new URL(url).pathname) ? "published" : "csv";
+      return { ok: true, customers: toCustomers(parseCsv(text)), via, fetchedAt: new Date() };
     }
     return { ok: false, reason: "not_configured", message: "The Google Sheet is not connected yet." };
   } catch (e) {

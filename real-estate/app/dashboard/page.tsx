@@ -117,7 +117,7 @@ const avg = (xs: (number | null)[]) => {
 };
 const daysAgo = (iso: string | null) => (iso ? (Date.now() - new Date(iso + "T00:00:00+05:30").getTime()) / 86_400_000 : Infinity);
 
-function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; via: "api" | "csv" }) {
+function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; via: "api" | "csv" | "published" }) {
   const q = filters.q.toLowerCase();
   const rows = all.filter(
     (c) =>
@@ -202,9 +202,9 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
       <CustomerList rows={rows} total={all.length} />
 
       <p className="text-center text-xs text-muted-foreground">
-        {via === "api"
-          ? "Read straight from Google Sheets; updates every minute."
-          : "Read from the published copy of the sheet; Google can take up to 5 minutes to publish an edit."}
+        {via === "published"
+          ? "Read from the published copy of the sheet; Google can take up to 5 minutes to publish an edit."
+          : "Read straight from Google Sheets; updates every minute."}
       </p>
     </>
   );
