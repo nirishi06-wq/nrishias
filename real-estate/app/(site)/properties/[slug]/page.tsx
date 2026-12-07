@@ -5,23 +5,25 @@ import { ArrowLeft, Bath, Bed, Check, MapPin, Ruler } from "lucide-react";
 
 import { InquiryForm } from "@/components/site/inquiry-form";
 import { PropertyImage } from "@/components/site/property-image";
-import { getProperty, properties } from "@/lib/properties";
+import { getProperty, getPublishedProperties, SAMPLE_PROPERTIES } from "@/lib/properties";
 
-export function generateStaticParams() {
-  return properties.map((p) => ({ slug: p.slug }));
+export async function generateStaticParams() {
+  const list = await getPublishedProperties();
+  // At least one path is required at build time.
+  return (list.length ? list : SAMPLE_PROPERTIES).map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({
   params,
 }: PageProps<"/properties/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const property = getProperty(slug);
+  const property = await getProperty(slug);
   return property ? { title: property.title, description: property.summary } : {};
 }
 
 export default async function PropertyPage({ params }: PageProps<"/properties/[slug]">) {
   const { slug } = await params;
-  const property = getProperty(slug);
+  const property = await getProperty(slug);
   if (!property) notFound();
 
   return (

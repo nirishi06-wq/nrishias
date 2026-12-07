@@ -5,12 +5,12 @@ import { hasSupabaseEnv, supabaseEnv } from "./env";
 
 /**
  * Refreshes the Supabase session cookie on every matched request and
- * redirects signed-out visitors away from the CRM.
+ * redirects signed-out visitors from every /admin page to the login.
  */
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isCrm = pathname.startsWith("/admin/crm");
   const isLogin = pathname === "/admin/login";
+  const isCrm = pathname.startsWith("/admin") && !isLogin;
 
   if (!hasSupabaseEnv) {
     // Without keys nobody can sign in, so keep the CRM locked.
@@ -42,7 +42,7 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims);
 
   if (isCrm && !signedIn) return redirectTo(request, "/admin/login", response);
-  if (isLogin && signedIn) return redirectTo(request, "/admin/crm", response);
+  if (isLogin && signedIn) return redirectTo(request, "/admin", response);
 
   return response;
 }

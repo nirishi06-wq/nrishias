@@ -1,4 +1,11 @@
-// Sample listings. Replace with your own (or load them from a CMS / Supabase later).
+import { cacheLife, cacheTag } from "next/cache";
+import { createClient } from "@supabase/supabase-js";
+
+import type { PropertyRow } from "@/lib/crm";
+import { hasSupabaseEnv, supabaseEnv } from "@/lib/supabase/env";
+
+// Listings shown on the public site. They come from the Supabase `properties` table
+// (managed in the CRM). The samples below are used only until Supabase is set up.
 export type Property = {
   slug: string;
   title: string;
@@ -13,9 +20,10 @@ export type Property = {
   features: string[];
   /** CSS gradient used as an image placeholder. Swap for real photos in /public. */
   tone: string;
+  status?: string;
 };
 
-export const properties: Property[] = [
+export const SAMPLE_PROPERTIES: Property[] = [
   {
     slug: "cedar-ridge-residence",
     title: "Cedar Ridge Residence",
@@ -108,6 +116,61 @@ export const properties: Property[] = [
   },
 ];
 
-export function getProperty(slug: string) {
-  return properties.find((p) => p.slug === slug);
+function fromRow(r: PropertyRow): Property {
+  return {
+    slug: r.slug,
+    title: r.title,
+    location: r.location ?? "",
+    price: r.price ?? "Price on request",
+    beds: r.beds ?? 0,
+    baths: r.baths ?? 0,
+    area: r.area ?? "—",
+    type: r.type ?? "Property",
+    summary: r.summary ?? "",
+    description: r.description ?? r.summary ?? "",
+    features: r.features ?? [],
+    tone: r.tone,
+    status: r.status,
+  };
+}
+
+/** Published listings, cached and refreshed whenever a property is saved in the CRM. */
+export async function getPublishedProperties(): Promise<Property[]> {
+  "use cache";
+  cacheTag("properties");
+  cacheLife("hours");
+
+  if (!hasSupabaseEnv) return SAMPLE_PROPERTIES;
+  const { url, key } = supabaseEnv();
+  const supabase = createClient(url, key, { auth: { persistSession: false } });
+  const { data, error } = await supabase
+    .from("properties")
+    .select("*")
+    .eq("published", true)
+    .order("created_at", { ascending: true });
+
+  // Before the CRM migration has been run, keep showing the samples.
+  if (error || !data) return SAMPLE_PROPERTIES;
+  return (data as PropertyRow[]).map(fromRow);
+}
+
+/** One published listing by its web address (cached separately per listing). */
+export async function getProperty(slug: string): Promise<Property | undefined> {
+  "use cache";
+  cacheTag("properties", `property:${slug}`);
+  cacheLife("hours");
+
+  const sample = SAMPLE_PROPERTIES.find((p) => p.slug === slug);
+  if (!hasSupabaseEnv) return sample;
+  const { url, key } = supabaseEnv();
+  const supabase = createClient(url, key, { auth: { persistSession: false } });
+  const { data, error } = await supabase
+    .from("properties")
+    .select("*")
+    .eq("slug", slug)
+    .eq("published", true)
+    .maybeSingle<PropertyRow>();
+
+  if (error) return sample;
+  return data ? fromRow(data) : undefined;
 }

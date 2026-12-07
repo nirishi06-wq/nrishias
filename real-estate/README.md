@@ -1,39 +1,70 @@
-# Evergreen Estates — website + built-in CRM
+# Evergreen Estates: website and CRM
 
-A small real estate site with a lightweight lead CRM.
+A real estate website with a built-in CRM for a small sales team. The CRM's layout follows Zoho CRM.
 
 - **Stack:** Next.js 16 (App Router), Tailwind CSS v4, shadcn/ui, Supabase (`@supabase/ssr`).
 - **Website:**
-  - `/` — home with listings and an inquiry form.
-  - `/properties/[slug]` — one listing with its own inquiry form.
-  - `/contact` — general inquiry form.
-- **CRM:**
-  - `/admin/login` — email/password sign-in.
-  - `/admin/crm` — summary cards, search, status filters, a pipeline board and a table view, plus a slide-over drawer to update status, set a follow-up date, edit notes or delete a lead.
+  - `/` lists properties and has an inquiry form.
+  - `/properties/[slug]` shows one property with its own inquiry form.
+  - `/contact` has a general inquiry form.
+  - Website properties come from the CRM's **Properties** page.
+- **CRM:** everything lives under `/admin`. Sign in at `/admin/login`.
 
-Every inquiry form saves to the Supabase `leads` table through a Server Action (`app/actions/inquiry.ts`).
+| Page | What it does |
+| --- | --- |
+| **Dashboard** `/admin` | Shows key numbers, calls due (hot leads first), upcoming calls, site visits and tasks. The master admin also sees unassigned leads and a team table. |
+| **Leads** `/admin/leads` | Pipeline board and table views, with search and filters for status, owner, priority and calls due. |
+| **Lead page** `/admin/leads/[id]` | Log calls with an outcome, add notes, schedule site visits and tasks. The timeline shows every action and every field change. Logging a call or a site visit moves the status forward automatically. |
+| **Properties** `/admin/properties` | Add and edit listings, set availability, and choose whether each one shows on the website. Changes go live straight away. |
+| **Reports** `/admin/reports` | Each person files a daily report, with call and site-visit counts pre-filled from the CRM. The master admin also gets a full team report. |
+| **Team & access** `/admin/users` | Master admin only. Change roles, switch people off, and create logins. |
+
+## Roles
+
+The database enforces every rule below with Row Level Security and triggers, not just the UI.
+
+| | Master admin | Admin | Agent |
+| --- | :-: | :-: | :-: |
+| See leads | All | All | Own only |
+| Add leads, contacts and properties | ✓ | ✓ | ✓ (their leads are assigned to them) |
+| Edit contact details | ✓ | ✓ | Own leads |
+| Log calls, notes, site visits and tasks | ✓ | ✓ | ✓ |
+| Set call priority (Hot/Warm/Cold) and the next call date | ✓ | – | – |
+| Assign or reassign leads | ✓ | – | – |
+| Undo any change in a lead's history | ✓ | – | – |
+| Delete anything | ✓ | – | – |
+| Daily reports | Own report plus the full team report | Own | Own |
+| Manage users | ✓ | – | – |
+
+More detail:
+- **Edits are recorded.** Every edit to a lead is saved to `lead_history` with who made it and the old and new values. The master admin can undo any change from the timeline.
+- **Visitor inquiries.** Website inquiries come in unassigned, and the master admin assigns them. Visitors can only insert leads. Any status, owner or priority they try to send is discarded.
+- **Agent properties.** Agents can edit only the properties they added.
+- **Switched-off users.** A user who is switched off (or has no profile) sees a "No access" page.
 
 ## Setup
 
-### 1. Create the table
+### 1. Run the SQL
 
-In the Supabase dashboard, open **SQL Editor → New query**. Paste in [`supabase/migrations/001_leads.sql`](supabase/migrations/001_leads.sql) and click **Run**.
+In Supabase, go to **SQL Editor → New query**. Run these in order:
+1. [`supabase/migrations/001_leads.sql`](supabase/migrations/001_leads.sql)
+2. [`supabase/migrations/002_crm_roles.sql`](supabase/migrations/002_crm_roles.sql)
 
-The script creates the `leads` table and turns on Row Level Security:
+Both scripts are safe to run again.
 
-- **Visitors** can only *insert* new leads. A new lead must have status `New Lead` and no follow-up date.
-- **Signed-in users** can read, update and delete leads.
+Migration `002` does the following:
+- Adds the roles, the lead history, activities, properties (seeded with the six sample listings) and daily reports.
+- Gives every existing user a profile. **The earliest user becomes the master admin.**
+- Gives new users the **Agent** role by default. A user created with `app_metadata.role` of `admin` or `master_admin` gets that role instead.
 
-The script is safe to run more than once.
+### 2. Keep sign-ups closed
 
-### 2. Lock sign-ups to admins only
+1. Open **Authentication → Sign In / Providers**.
+2. Turn off **Allow new users to sign up**.
 
-Because any signed-in user can manage leads, make sure only you can sign in:
-
-1. **Authentication → Sign In / Providers**: turn off **Allow new users to sign up**.
-2. **Authentication → Users → Add user → Create new user**: enter your admin email and password, and tick **Auto Confirm User**.
-
-Repeat step 2 for each extra agent who needs access.
+There are two ways to add people afterwards:
+- **From the CRM:** the master admin adds them on **Team & access**. This needs `SUPABASE_SERVICE_ROLE_KEY`; see step 3.
+- **From Supabase:** go to **Authentication → Users → Add user** and tick **Auto Confirm User**. The person appears as an Agent, and the master admin can change their role.
 
 ### 3. Environment variables
 
@@ -41,14 +72,15 @@ Repeat step 2 for each extra agent who needs access.
 cp .env.example .env.local
 ```
 
-Fill in both values from **Project Settings → API**:
+Fill these in from **Project Settings → API**:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon or publishable key>
+SUPABASE_SERVICE_ROLE_KEY=<optional; server only>
 ```
 
-You don't need a service-role key.
+`SUPABASE_SERVICE_ROLE_KEY` is only used to create logins from Team & access. It is read on the server only.
 
 ### 4. Run
 
@@ -57,43 +89,26 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Agents sign in at http://localhost:3000/admin/login.
-
 ### 5. Deploy to Vercel
 
-1. Import the repo into Vercel.
-2. Set **Root Directory** to `real-estate`.
-3. Add the two environment variables above.
-4. Deploy.
-
-## First-run checklist
-
-- [ ] Submit the form on a property page. A green "Inquiry sent" toast appears.
-- [ ] In Supabase **Table Editor → leads**, the row is there with status `New Lead`.
-- [ ] Open `/admin/crm` while signed out. You're sent to `/admin/login`.
-- [ ] Sign in. The lead appears in the **New Lead** column, and the summary cards count it.
-- [ ] Open the lead and set the status to *Site Visit Scheduled*, add a follow-up date and a note, then **Save**. The card moves to the matching column.
-- [ ] Delete a test lead from the drawer. It disappears.
-- [ ] Sign out. `/admin/crm` sends you back to the login page.
+Set **Root Directory** to `real-estate` and add the environment variables. Then redeploy, because the `NEXT_PUBLIC_` values are built into the app.
 
 ## Where things live
 
 | What | File |
 | --- | --- |
-| Inquiry Server Action (validation, honeypot, insert) | `app/actions/inquiry.ts` |
-| Lead update/delete Server Actions | `app/actions/leads.ts` |
-| Login / logout actions | `app/actions/auth.ts` |
-| Route protection and session refresh | `proxy.ts`, `lib/supabase/proxy.ts` |
-| Inquiry form, used on every page | `components/site/inquiry-form.tsx` |
-| CRM dashboard, board, table and drawer | `components/crm/*` |
-| Statuses, budget options, date formatting | `lib/leads.ts` |
-| Sample listings | `lib/properties.ts` |
-| Theme colours and fonts | `app/globals.css`, `app/layout.tsx` |
+| Database, roles and security | `supabase/migrations/*.sql` |
+| Role rules (UI side) and shared types | `lib/crm.ts` |
+| Session and role checks | `lib/auth.ts` |
+| Server Actions | `app/actions/{leads,properties,reports,users,inquiry,auth}.ts` |
+| CRM pages | `app/admin/(crm)/**` |
+| CRM components | `components/crm/*` |
+| Statuses, priorities, sources, call outcomes, date formatting | `lib/leads.ts` |
+| Website listings (Supabase, cached) | `lib/properties.ts` |
+| Route protection | `proxy.ts`, `lib/supabase/proxy.ts` |
 
 ## Customising
 
-- **Listings:** edit `lib/properties.ts`. The images are gradient placeholders (`components/site/property-image.tsx`). Swap in real photos with `next/image`.
-- **Budget ranges:** edit `BUDGET_OPTIONS` in `lib/leads.ts`.
-- **Date display:** dates show in `en-IN` / `Asia/Kolkata`. Change `APP_LOCALE` and `APP_TIME_ZONE` in `lib/leads.ts`.
-- **Brand colours:** edit the CSS variables in `app/globals.css`. Dark mode follows the visitor's system setting.
-- **Pipeline statuses:** the four statuses are listed in two places. Change both together: `LEAD_STATUSES` in `lib/leads.ts`, and the `check` constraint in the SQL migration.
+- **Pipeline statuses:** edit `LEAD_STATUSES` in `lib/leads.ts` and the `leads_status_check` constraint in `002_crm_roles.sql` together.
+- **Sources, call outcomes and budget ranges:** edit `LEAD_SOURCES`, `CALL_OUTCOMES` and `BUDGET_OPTIONS` in `lib/leads.ts`.
+- **Dates:** dates show in `en-IN` format and the `Asia/Kolkata` time zone. To change them, edit `APP_LOCALE` and `APP_TIME_ZONE` in `lib/leads.ts`.

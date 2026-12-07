@@ -4,7 +4,7 @@ import { ArrowRight, CalendarCheck, Handshake, Sparkles } from "lucide-react";
 import { InquiryForm } from "@/components/site/inquiry-form";
 import { PropertyCard } from "@/components/site/property-card";
 import { Button } from "@/components/ui/button";
-import { properties } from "@/lib/properties";
+import { getPublishedProperties } from "@/lib/properties";
 
 const perks = [
   { icon: Sparkles, title: "Hand-picked listings", text: "Every home is visited and vetted by our team." },
@@ -12,7 +12,8 @@ const perks = [
   { icon: Handshake, title: "Straight-talking advice", text: "Clear pricing and help through every step." },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const properties = await getPublishedProperties();
   return (
     <>
       <section className="relative overflow-hidden border-b bg-gradient-to-b from-accent/60 to-background">
@@ -66,6 +67,9 @@ export default function HomePage() {
           {properties.map((p) => (
             <PropertyCard key={p.slug} property={p} />
           ))}
+          {properties.length === 0 && (
+            <p className="text-muted-foreground">New listings are coming soon. Tell us what you&apos;re after below.</p>
+          )}
         </div>
       </section>
 

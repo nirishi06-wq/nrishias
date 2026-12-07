@@ -10,7 +10,14 @@ export function PropertyCard({ property }: { property: Property }) {
       href={`/properties/${property.slug}`}
       className="group overflow-hidden rounded-xl border bg-card shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
     >
-      <PropertyImage tone={property.tone} className="aspect-[4/3]" />
+      <div className="relative">
+        <PropertyImage tone={property.tone} className="aspect-[4/3]" />
+        {property.status && property.status !== "Available" && (
+          <span className="absolute top-3 left-3 rounded-full bg-background/90 px-2.5 py-0.5 text-xs font-semibold shadow-sm">
+            {property.status}
+          </span>
+        )}
+      </div>
       <div className="space-y-3 p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
