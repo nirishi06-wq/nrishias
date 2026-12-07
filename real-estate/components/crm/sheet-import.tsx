@@ -68,7 +68,7 @@ export function SheetImport({ role, people }: { role: Role; people: Profile[] })
         </div>
 
         {mode === "file" ? (
-          <Field label="Spreadsheet" htmlFor="file" hint=".xlsx or .csv, up to 5 MB and 2,000 rows. The first row must be the column names.">
+          <Field label="Spreadsheet" htmlFor="file" hint=".xlsx or .csv, up to 5 MB and 2,000 rows. The first row must be the column names. In an Excel file with several sheets, the sheet named “Leads” is used.">
             <Input
               id="file"
               name="file"

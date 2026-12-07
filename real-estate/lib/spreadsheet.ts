@@ -1,6 +1,7 @@
 import "server-only";
 
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 
 import { APP_TIME_ZONE, LEAD_SOURCES, LEAD_STATUSES, PRIORITIES, type LeadStatus, type Priority } from "@/lib/leads";
 
@@ -169,11 +170,31 @@ function cellText(v: ExcelJS.CellValue): string {
   return String(v);
 }
 
-/** Reads the first worksheet of an .xlsx file as rows of text. */
+// Parts of an .xlsx that hold cell data. Everything else (charts, pictures,
+// notes, tables, pivot caches) is dropped before reading: ExcelJS fails to
+// open many workbooks that contain them, and none of it is needed here.
+const DATA_PARTS =
+  /^(\[Content_Types\]\.xml|_rels\/\.rels|xl\/workbook\.xml|xl\/_rels\/workbook\.xml\.rels|xl\/styles\.xml|xl\/sharedStrings\.xml|xl\/worksheets\/[^/]+\.xml)$/;
+const NON_DATA_TAGS =
+  /<(drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|tableParts)\b[\s\S]*?(\/>|<\/\1>)|<hyperlinks\b[\s\S]*?<\/hyperlinks>/g;
+
+async function dataOnly(data: ArrayBuffer) {
+  const zip = await JSZip.loadAsync(data);
+  const out = new JSZip();
+  for (const name of Object.keys(zip.files)) {
+    if (!DATA_PARTS.test(name)) continue;
+    const text = await zip.file(name)!.async("string");
+    out.file(name, name.startsWith("xl/worksheets/") ? text.replace(NON_DATA_TAGS, "") : text);
+  }
+  return out.generateAsync({ type: "arraybuffer" });
+}
+
+/** Reads an .xlsx file as rows of text: the sheet named "Leads" if there is one, else the first visible sheet. */
 export async function parseXlsx(data: ArrayBuffer): Promise<string[][]> {
   const book = new ExcelJS.Workbook();
-  await book.xlsx.load(data);
-  const sheet = book.worksheets.find((s) => s.state !== "hidden") ?? book.worksheets[0];
+  await book.xlsx.load(await dataOnly(data));
+  const visible = book.worksheets.filter((s) => s.state !== "hidden");
+  const sheet = visible.find((s) => s.name.trim().toLowerCase() === "leads") ?? visible[0] ?? book.worksheets[0];
   if (!sheet) return [];
   const rows: string[][] = [];
   sheet.eachRow({ includeEmpty: false }, (r) => {
