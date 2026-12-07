@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building, ChartColumn, House, LayoutDashboard, Menu, Users, UserRoundCog } from "lucide-react";
+import { Building, ChartColumn, FileSpreadsheet, House, LayoutDashboard, Menu, Users, UserRoundCog } from "lucide-react";
 
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { Role } from "@/lib/crm";
@@ -14,6 +14,7 @@ const ITEMS = [
   { href: "/admin/leads", label: "Leads", icon: Users },
   { href: "/admin/properties", label: "Properties", icon: Building },
   { href: "/admin/reports", label: "Reports", icon: ChartColumn },
+  { href: "/admin/sheets", label: "Excel & Sheets", icon: FileSpreadsheet },
   { href: "/admin/users", label: "Team & access", icon: UserRoundCog, masterOnly: true },
 ];
 

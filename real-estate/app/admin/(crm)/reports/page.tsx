@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Trash } from "lucide-react";
+import { Download, Trash } from "lucide-react";
 
 import { deleteReport } from "@/app/actions/reports";
 import { Avatar, RoleBadge } from "@/components/crm/badges";
 import { ConfirmAction } from "@/components/crm/forms";
 import { PageHeader } from "@/components/crm/page-header";
 import { ReportForm } from "@/components/crm/report-form";
+import { Button } from "@/components/ui/button";
 import { requireStaff } from "@/lib/auth";
 import { can, displayName, type Activity, type DailyReport, type Profile } from "@/lib/crm";
 import { addDaysISO, formatDate, LEAD_SOURCES, LEAD_STATUSES, STATUS_STYLES, todayISO, type Lead } from "@/lib/leads";
@@ -51,6 +52,13 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
       <PageHeader
         title="Reports"
         description={rules.seeTeamReports ? "Your daily report and the full team report." : "File your daily report. Only you and the master admin can see it."}
+        actions={
+          <Button asChild variant="outline">
+            <a href="/api/export/reports?format=xlsx" download>
+              <Download /> Download Excel
+            </a>
+          </Button>
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-[24rem_minmax(0,1fr)]">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { FileSpreadsheet, Plus } from "lucide-react";
 
 import { LeadsView } from "@/components/crm/leads-view";
 import { PageHeader } from "@/components/crm/page-header";
@@ -26,11 +26,18 @@ export default async function LeadsPage() {
         title="Leads"
         description={seeAll ? "Every lead in the business." : "Leads assigned to you."}
         actions={
-          <Button asChild>
-            <Link href="/admin/leads/new">
-              <Plus /> New lead
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href="/admin/sheets">
+                <FileSpreadsheet /> Import / export
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/admin/leads/new">
+                <Plus /> New lead
+              </Link>
+            </Button>
+          </>
         }
       />
       {error && (
