@@ -55,7 +55,7 @@ In Supabase, go to **SQL Editor → New query**. Run these in order:
 2. [`supabase/migrations/002_crm_roles.sql`](supabase/migrations/002_crm_roles.sql)
 3. [`supabase/migrations/003_sheet_links.sql`](supabase/migrations/003_sheet_links.sql)
 
-All three scripts are safe to run again.
+All three scripts are safe to run again. To run them in one go, paste [`supabase/setup-all.sql`](supabase/setup-all.sql) instead: it contains all three, in order.
 
 Migration `002` does the following:
 - Adds the roles, the lead history, activities, properties (seeded with the six sample listings) and daily reports.
