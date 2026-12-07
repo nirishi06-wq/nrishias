@@ -124,7 +124,7 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
       (!filters.type || c.type === filters.type) &&
       (!filters.loc || c.location === filters.loc) &&
       (!filters.call || c.call === filters.call) &&
-      (!q || [c.name, c.phone, c.email, c.location, c.agent, c.notes].some((s) => s.toLowerCase().includes(q))),
+      (!q || [c.name, c.phone, c.location, c.agent, c.notes].some((s) => s.toLowerCase().includes(q))),
   );
   const locations = [...new Set(all.map((c) => c.location).filter(Boolean))].sort();
   const types = [...new Set([...TYPES, ...all.map((c) => c.type).filter(Boolean)])];

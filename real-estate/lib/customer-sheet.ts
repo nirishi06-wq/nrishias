@@ -20,7 +20,6 @@ export type Customer = {
   date: string | null; // yyyy-mm-dd
   name: string;
   phone: string;
-  email: string;
   type: string;
   bhk: string;
   location: string;
@@ -36,7 +35,7 @@ export type SheetResult =
   | { ok: true; customers: Customer[]; via: "api" | "csv" | "published"; fetchedAt: Date }
   | { ok: false; reason: "not_configured" | "error"; message: string };
 
-const RANGE = "Customers!A:N";
+const RANGE = "Customers!A:Z";
 
 export function sheetConfigured() {
   return Boolean(
@@ -167,7 +166,6 @@ export function toCustomers(grid: string[][]): Customer[] {
       date: toISODate(col(r, "date")),
       name,
       phone: col(r, "phone"),
-      email: col(r, "email"),
       type: col(r, "propertytype"),
       bhk: col(r, "bhk"),
       location: col(r, "location"),
