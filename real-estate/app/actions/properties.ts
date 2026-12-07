@@ -58,9 +58,10 @@ function readProperty(formData: FormData) {
 
 function refresh() {
   // Public listings: expire the cached data and the pre-rendered pages.
+  // The listing pages live in the (site) route group, so the pattern must name it.
   updateTag("properties");
   revalidatePath("/");
-  revalidatePath("/properties/[slug]", "page");
+  revalidatePath("/(site)/properties/[slug]", "page");
   revalidatePath("/admin", "layout");
 }
 

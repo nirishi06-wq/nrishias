@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -21,7 +22,32 @@ export async function generateMetadata({
   return property ? { title: property.title, description: property.summary } : {};
 }
 
-export default async function PropertyPage({ params }: PageProps<"/properties/[slug]">) {
+// Listings added after the build have no prerendered page yet. Reading the slug
+// inside <Suspense> lets Next.js serve the page shell for them straight away and
+// stream the listing in (it is then cached for the next visitor).
+export default function PropertyPage({ params }: PageProps<"/properties/[slug]">) {
+  return (
+    <Suspense fallback={<PropertySkeleton />}>
+      <PropertyDetails params={params} />
+    </Suspense>
+  );
+}
+
+function PropertySkeleton() {
+  return (
+    <div className="mx-auto max-w-6xl animate-pulse px-4 py-8 sm:px-6 sm:py-12" aria-busy="true">
+      <div className="mb-6 h-4 w-24 rounded bg-muted" />
+      <div className="aspect-[16/9] rounded-2xl bg-muted sm:aspect-[21/9]" />
+      <div className="mt-8 space-y-3">
+        <div className="h-4 w-28 rounded bg-muted" />
+        <div className="h-9 w-2/3 rounded bg-muted" />
+        <div className="h-4 w-40 rounded bg-muted" />
+      </div>
+    </div>
+  );
+}
+
+async function PropertyDetails({ params }: Pick<PageProps<"/properties/[slug]">, "params">) {
   const { slug } = await params;
   const property = await getProperty(slug);
   if (!property) notFound();
