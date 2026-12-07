@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { House } from "lucide-react";
+import { Star } from "lucide-react";
 
 import { LoginForm } from "./login-form";
 
@@ -12,9 +12,9 @@ export default function LoginPage() {
       <div className="w-full max-w-sm space-y-6">
         <Link href="/" className="flex items-center justify-center gap-2 font-serif text-lg font-semibold">
           <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
-            <House className="size-4" />
+            <Star className="size-4 fill-current" />
           </span>
-          Evergreen Estates
+          5 Star Real Estate
         </Link>
         <LoginForm />
       </div>

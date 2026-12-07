@@ -24,7 +24,7 @@ export default function ContactPage() {
             <Phone className="size-4 text-primary" /> +91 98765 43210
           </li>
           <li className="flex items-center gap-3">
-            <Mail className="size-4 text-primary" /> hello@evergreen-estates.example
+            <Mail className="size-4 text-primary" /> hello@5starrealestate.example
           </li>
           <li className="flex items-center gap-3">
             <MapPin className="size-4 text-primary" /> 12 Market Street, Riverside Quarter

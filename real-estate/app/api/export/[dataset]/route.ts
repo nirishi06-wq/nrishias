@@ -34,7 +34,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/export/[data
   }
 
   const day = new Date().toISOString().slice(0, 10);
-  const filename = `evergreen-${dataset}-${day}.${format}`;
+  const filename = `5-star-${dataset}-${day}.${format}`;
   const body = format === "csv" ? toCsv(table) : new Uint8Array(await toXlsx([table]));
   return new Response(body, {
     headers: {
@@ -59,7 +59,7 @@ async function template(format: "csv" | "xlsx") {
     headers: {
       "Content-Type":
         format === "csv" ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="evergreen-import-template.${format}"`,
+      "Content-Disposition": `attachment; filename="5-star-import-template.${format}"`,
       "Cache-Control": "private, no-store",
     },
   });

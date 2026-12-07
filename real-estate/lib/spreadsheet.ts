@@ -106,7 +106,7 @@ export function toCsv(table: Table, { bom = true } = {}) {
 
 export async function toXlsx(tables: Table[]) {
   const book = new ExcelJS.Workbook();
-  book.creator = "Evergreen CRM";
+  book.creator = "5 Star CRM";
   for (const t of tables) {
     const sheet = book.addWorksheet(t.name, { views: [{ state: "frozen", ySplit: 1 }] });
     sheet.columns = t.headers.map((h, i) => ({ header: h, width: t.widths[i] ?? 16 }));

@@ -1,5 +1,5 @@
 -- ============================================================================
--- Evergreen Estates CRM: live links for Google Sheets and Excel
+-- 5 Star Real Estate CRM: live links for Google Sheets and Excel
 -- Run after 002_crm_roles.sql. Safe to run more than once.
 --
 -- A live link is a secret URL that returns leads or daily reports as CSV.

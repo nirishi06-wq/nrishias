@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building, ChartColumn, FileSpreadsheet, House, LayoutDashboard, Menu, Users, UserRoundCog } from "lucide-react";
+import { Building, ChartColumn, FileSpreadsheet, LayoutDashboard, Menu, Star, Users, UserRoundCog } from "lucide-react";
 
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { Role } from "@/lib/crm";
@@ -48,9 +48,9 @@ export function Brand() {
   return (
     <Link href="/admin" className="flex items-center gap-2 font-serif text-lg font-semibold">
       <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">
-        <House className="size-4" />
+        <Star className="size-4 fill-current" />
       </span>
-      Evergreen CRM
+      5 Star CRM
     </Link>
   );
 }

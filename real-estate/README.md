@@ -1,4 +1,4 @@
-# Evergreen Estates: website and CRM
+# 5 Star Real Estate: website and CRM
 
 A real estate website with a built-in CRM for a small sales team. The CRM's layout follows Zoho CRM.
 

@@ -9,8 +9,8 @@ const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: {
-    default: "Evergreen Estates — Homes worth coming home to",
-    template: "%s · Evergreen Estates",
+    default: "5 Star Real Estate — Homes worth coming home to",
+    template: "%s · 5 Star Real Estate",
   },
   description: "Hand-picked homes, honest advice and site visits on your schedule.",
 };
