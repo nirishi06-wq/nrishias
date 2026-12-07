@@ -13,7 +13,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
 
   if (!email || !password) return { error: "Enter your email and password.", email };
   if (!hasSupabaseEnv) {
-    return { error: "Supabase is not configured. Add the keys to .env.local.", email };
+    return { error: "The CRM isn’t connected to its database yet. In Vercel, add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (Settings → Environment Variables), then redeploy.", email };
   }
 
   const supabase = await createClient();
