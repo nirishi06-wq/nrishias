@@ -19,6 +19,7 @@ import {
   budgetBand,
   countBy,
   daysFromToday,
+  followUpGroups,
   isOpen,
   loadCustomers,
   sizeBand,
@@ -142,15 +143,7 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
   const filtered = Boolean(filters.type || filters.loc || filters.call || filters.q);
 
   const today = todayIST();
-  const due = rows
-    .filter((c) => isOpen(c) && c.followUp)
-    .map((c) => ({ c, d: daysFromToday(c.followUp!, today) }))
-    .sort((a, b) => a.d - b.d || (a.c.call === "Hot" ? -1 : 1));
-  const overdue = due.filter((x) => x.d < 0);
-  const dueToday = due.filter((x) => x.d === 0);
-  const tomorrow = due.filter((x) => x.d === 1);
-  const thisWeek = due.filter((x) => x.d >= 2 && x.d <= 7);
-  const noDate = rows.filter((c) => isOpen(c) && !c.followUp).length;
+  const { overdue, today: dueToday, tomorrow, thisWeek, noDate } = followUpGroups(rows, today);
 
   const kpis = [
     { label: "Hot & warm customers", value: rows.length.toLocaleString("en-IN") },

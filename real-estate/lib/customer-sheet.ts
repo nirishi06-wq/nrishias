@@ -239,3 +239,20 @@ export function todayIST(now = new Date()) {
 export function daysFromToday(iso: string, today = todayIST()) {
   return Math.round((Date.parse(iso) - Date.parse(today)) / 86_400_000);
 }
+
+export type DueItem = { c: Customer; d: number };
+
+/** Open hot and warm customers with a follow-up date, grouped the way the dashboard and the morning reminder show them. */
+export function followUpGroups(customers: Customer[], today = todayIST()) {
+  const due = customers
+    .filter((c) => c.call !== "Cold" && isOpen(c) && c.followUp)
+    .map((c) => ({ c, d: daysFromToday(c.followUp!, today) }))
+    .sort((a, b) => a.d - b.d || (a.c.call === "Hot" ? -1 : 1));
+  return {
+    overdue: due.filter((x) => x.d < 0),
+    today: due.filter((x) => x.d === 0),
+    tomorrow: due.filter((x) => x.d === 1),
+    thisWeek: due.filter((x) => x.d >= 2 && x.d <= 7),
+    noDate: customers.filter((c) => c.call !== "Cold" && isOpen(c) && !c.followUp).length,
+  };
+}
