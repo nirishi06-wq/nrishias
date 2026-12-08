@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { LogOut, Search } from "lucide-react";
+import { LogOut, MessageCircle, Phone, Search } from "lucide-react";
 
 import { dashboardSignOut } from "@/app/dashboard/actions";
 import { AutoRefresh, DashboardLogin } from "@/components/dashboard/client";
@@ -13,15 +13,16 @@ import { NativeSelect } from "@/components/ui/native-select";
 import {
   BHKS,
   BUDGETS,
-  CALLS,
   SIZES,
   STATUSES,
   TYPES,
   budgetBand,
   countBy,
+  daysFromToday,
   isOpen,
   loadCustomers,
   sizeBand,
+  todayIST,
   type Count,
   type Customer,
 } from "@/lib/customer-sheet";
@@ -115,32 +116,50 @@ const avg = (xs: (number | null)[]) => {
   const v = xs.filter((x): x is number => x !== null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
-const daysAgo = (iso: string | null) => (iso ? (Date.now() - new Date(iso + "T00:00:00+05:30").getTime()) / 86_400_000 : Infinity);
+const HOT_WARM = ["Hot", "Warm"];
+const fmtDate = (iso: string) =>
+  new Date(iso + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const relDay = (d: number) => (d < 0 ? `${-d} day${d === -1 ? "" : "s"} overdue` : d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`);
+/** "Flat · 2 BHK" — what the customer is looking for. */
+const wants = (c: Customer) => [c.type, c.type === "Flat" ? c.bhk : ""].filter(Boolean).join(" · ");
 
 function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; via: "api" | "csv" | "published" }) {
+  // Cold calls are left out of the dashboard entirely.
+  const active = all.filter((c) => c.call !== "Cold");
+  const coldCount = all.length - active.length;
   const q = filters.q.toLowerCase();
-  const rows = all.filter(
+  const rows = active.filter(
     (c) =>
       (!filters.type || c.type === filters.type) &&
       (!filters.loc || c.location === filters.loc) &&
       (!filters.call || c.call === filters.call) &&
       (!q || [c.name, c.phone, c.location, c.agent, c.notes].some((s) => s.toLowerCase().includes(q))),
   );
-  const locations = [...new Set(all.map((c) => c.location).filter(Boolean))].sort();
-  const types = [...new Set([...TYPES, ...all.map((c) => c.type).filter(Boolean)])];
+  const locations = [...new Set(active.map((c) => c.location).filter(Boolean))].sort();
+  const types = [...new Set([...TYPES, ...active.map((c) => c.type).filter(Boolean)])];
   const avgBudget = avg(rows.map((c) => c.budget));
-  const avgSqft = avg(rows.map((c) => c.sqft));
   const flats = rows.filter((c) => c.type === "Flat");
   const filtered = Boolean(filters.type || filters.loc || filters.call || filters.q);
 
+  const today = todayIST();
+  const due = rows
+    .filter((c) => isOpen(c) && c.followUp)
+    .map((c) => ({ c, d: daysFromToday(c.followUp!, today) }))
+    .sort((a, b) => a.d - b.d || (a.c.call === "Hot" ? -1 : 1));
+  const overdue = due.filter((x) => x.d < 0);
+  const dueToday = due.filter((x) => x.d === 0);
+  const tomorrow = due.filter((x) => x.d === 1);
+  const thisWeek = due.filter((x) => x.d >= 2 && x.d <= 7);
+  const noDate = rows.filter((c) => isOpen(c) && !c.followUp).length;
+
   const kpis = [
-    { label: "Customers", value: rows.length.toLocaleString("en-IN") },
-    { label: "New in last 7 days", value: rows.filter((c) => daysAgo(c.date) < 7).length },
-    { label: "Open", value: rows.filter(isOpen).length },
+    { label: "Hot & warm customers", value: rows.length.toLocaleString("en-IN") },
     { label: "Hot", value: rows.filter((c) => c.call === "Hot").length },
-    { label: "Closed", value: rows.filter((c) => c.status === "Closed").length },
+    { label: "Warm", value: rows.filter((c) => c.call === "Warm").length },
+    { label: "Overdue follow-ups", value: overdue.length, tone: overdue.length ? "text-red-600" : "" },
+    { label: "Follow up today", value: dueToday.length, tone: dueToday.length ? "text-orange-600" : "" },
+    { label: "Follow up tomorrow", value: tomorrow.length, tone: tomorrow.length ? "text-amber-600" : "" },
     { label: "Average budget", value: avgBudget ? lakhs(avgBudget) : "—" },
-    { label: "Average size", value: avgSqft ? `${Math.round(avgSqft).toLocaleString("en-IN")} sq ft` : "—" },
   ];
 
   return (
@@ -159,8 +178,8 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
           ))}
         </NativeSelect>
         <NativeSelect name="call" defaultValue={filters.call} aria-label="Call type">
-          <option value="">Hot, warm and cold</option>
-          {CALLS.map((c) => (
+          <option value="">Hot and warm</option>
+          {HOT_WARM.map((c) => (
             <option key={c}>{c}</option>
           ))}
         </NativeSelect>
@@ -181,15 +200,38 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
           <Card key={k.label} className="gap-1 py-4">
             <CardContent className="px-4">
               <p className="text-xs text-muted-foreground">{k.label}</p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">{k.value}</p>
+              <p className={`mt-1 text-xl font-semibold tabular-nums ${k.tone ?? ""}`}>{k.value}</p>
             </CardContent>
           </Card>
         ))}
       </section>
 
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-serif text-xl font-semibold">Follow-ups</h2>
+          <p className="text-xs text-muted-foreground">
+            {noDate ? `${noDate} hot or warm customer${noDate === 1 ? " has" : "s have"} no follow-up date yet.` : "Every open hot and warm customer has a follow-up date."}
+          </p>
+        </div>
+        {overdue.length + dueToday.length + tomorrow.length + thisWeek.length === 0 ? (
+          <Card className="py-6">
+            <CardContent className="text-sm text-muted-foreground">No follow-ups due in the next 7 days.</CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <FollowUpColumn title="Overdue" hint="Call them now" tone="red" items={overdue} />
+            <FollowUpColumn title="Today" hint="Call as promised" tone="orange" items={dueToday} />
+            <FollowUpColumn title="Tomorrow" hint="Reminder: text them today" tone="amber" items={tomorrow} />
+            <FollowUpColumn title="Later this week" hint="Next 7 days" tone="slate" items={thisWeek} />
+          </div>
+        )}
+      </section>
+
+      <CustomerList rows={rows} total={active.length} today={today} />
+
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Bars title="Property type" data={countBy(rows, (c) => c.type, TYPES)} />
-        <Bars title="Call type" data={countBy(rows, (c) => c.call, CALLS)} tone="call" />
+        <Bars title="Call type" data={countBy(rows, (c) => c.call, HOT_WARM)} tone="call" />
         <Bars title="BHK (flats only)" data={countBy(flats, (c) => c.bhk, BHKS)} />
         <Bars title="Budget" data={countBy(rows, (c) => budgetBand(c.budget), BUDGETS)} />
         <Bars title="Size (sq ft)" data={countBy(rows, (c) => sizeBand(c.sqft), SIZES)} />
@@ -199,14 +241,91 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
         <Matrix rows={rows} />
       </section>
 
-      <CustomerList rows={rows} total={all.length} />
-
       <p className="text-center text-xs text-muted-foreground">
+        {coldCount > 0 && `${coldCount} cold call${coldCount === 1 ? " is" : "s are"} hidden. `}
         {via === "published"
           ? "Read from the published copy of the sheet; Google can take up to 5 minutes to publish an edit."
           : "Read straight from Google Sheets; updates every minute."}
       </p>
     </>
+  );
+}
+
+// ── Follow-ups ───────────────────────────────────────────────────────────────
+const TONES = {
+  red: "border-t-red-500",
+  orange: "border-t-orange-500",
+  amber: "border-t-amber-400",
+  slate: "border-t-slate-300",
+} as const;
+
+function FollowUpColumn({ title, hint, tone, items }: { title: string; hint: string; tone: keyof typeof TONES; items: { c: Customer; d: number }[] }) {
+  return (
+    <Card className={`gap-3 border-t-4 ${TONES[tone]}`}>
+      <CardHeader>
+        <CardTitle className="flex items-baseline justify-between text-base">
+          {title} <span className="text-sm font-normal text-muted-foreground tabular-nums">{items.length}</span>
+        </CardTitle>
+        <CardDescription>{hint}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nobody.</p>
+        ) : (
+          items.map(({ c, d }) => <FollowUpCard key={c.sno} c={c} d={d} />)
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function FollowUpCard({ c, d }: { c: Customer; d: number }) {
+  const digits = c.phone.replace(/\D/g, "");
+  const wa = digits.length === 10 ? `91${digits}` : digits;
+  const first = c.name.split(/\s+/)[0];
+  const who = c.agent ? `${c.agent} from 5 Star Real Estate` : "5 Star Real Estate";
+  const about = [wants(c), c.location && `in ${c.location}`].filter(Boolean).join(" ") || "property";
+  const text =
+    d === 1
+      ? `Hi ${first}, this is ${who}. Just a reminder that I'll call you tomorrow about the ${about} you're looking for.`
+      : `Hi ${first}, this is ${who}, following up as promised about the ${about} you're looking for. Is now a good time to talk?`;
+  const details = [
+    wants(c),
+    c.location,
+    c.budget ? lakhs(c.budget) : "",
+    c.sqft ? `${c.sqft.toLocaleString("en-IN")} sq ft` : "",
+  ].filter(Boolean);
+
+  return (
+    <div className="rounded-lg border bg-background p-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-medium">{c.name}</p>
+        <CallBadge call={c.call} />
+      </div>
+      <p className="mt-1 text-muted-foreground">{details.join(" · ") || "No requirements filled in"}</p>
+      <p className="mt-1 text-xs">
+        <span className={d < 0 ? "font-medium text-red-600" : ""}>{fmtDate(c.followUp!)}</span>
+        {d < 0 && ` · ${relDay(d)}`}
+        {c.agent && <span className="text-muted-foreground"> · {c.agent}</span>}
+      </p>
+      {c.notes && <p className="mt-1 text-xs text-muted-foreground italic">{c.notes}</p>}
+      {digits ? (
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <a href={`tel:+${wa}`}>
+              <Phone /> Call
+            </a>
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <a href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+              <MessageCircle /> {d === 1 ? "Text reminder" : "WhatsApp"}
+            </a>
+          </Button>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs text-muted-foreground">No phone number in the sheet.</p>
+      )}
+    </div>
   );
 }
 
@@ -288,23 +407,31 @@ function Matrix({ rows }: { rows: Customer[] }) {
   );
 }
 
-function CustomerList({ rows, total }: { rows: Customer[]; total: number }) {
-  const sorted = [...rows].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.sno - a.sno);
+function CustomerList({ rows, total, today }: { rows: Customer[]; total: number; today: string }) {
+  const sorted = [...rows].sort(
+    (a, b) =>
+      Number(!isOpen(a)) - Number(!isOpen(b)) ||
+      (a.followUp ?? "9999").localeCompare(b.followUp ?? "9999") ||
+      (a.call === b.call ? 0 : a.call === "Hot" ? -1 : 1) ||
+      b.sno - a.sno,
+  );
   return (
     <Card className="gap-3">
       <CardHeader>
         <CardTitle className="text-base">
-          Customers <span className="font-normal text-muted-foreground">({rows.length === total ? total : `${rows.length} of ${total}`})</span>
+          Hot &amp; warm customers{" "}
+          <span className="font-normal text-muted-foreground">({rows.length === total ? total : `${rows.length} of ${total}`})</span>
         </CardTitle>
+        <CardDescription>Soonest follow-up first; closed and lost at the end.</CardDescription>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {sorted.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No customers match.</p>
+          <p className="text-sm text-muted-foreground">No hot or warm customers match.</p>
         ) : (
-          <table className="w-full min-w-[56rem] text-sm">
+          <table className="w-full min-w-[60rem] text-sm">
             <thead>
               <tr className="text-left text-muted-foreground">
-                {["Date", "Customer", "Phone", "Wants", "Location", "Budget", "Sq ft", "Status", "Call", "Handled by", "Notes"].map((h) => (
+                {["Customer", "Call", "Phone", "Wants", "Location", "Budget", "Sq ft", "Follow-up", "Status", "Handled by", "Notes"].map((h) => (
                   <th key={h} className="px-2 py-1.5 font-medium whitespace-nowrap">
                     {h}
                   </th>
@@ -312,36 +439,52 @@ function CustomerList({ rows, total }: { rows: Customer[]; total: number }) {
               </tr>
             </thead>
             <tbody>
-              {sorted.map((c) => (
-                <tr key={c.sno} className="border-t align-top">
-                  <td className="px-2 py-2 whitespace-nowrap tabular-nums">
-                    {c.date ? new Date(c.date + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—"}
-                  </td>
-                  <td className="px-2 py-2 font-medium">{c.name}</td>
-                  <td className="px-2 py-2 whitespace-nowrap">{c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`}>{c.phone}</a> : "—"}</td>
-                  <td className="px-2 py-2 whitespace-nowrap">{[c.type, c.type === "Flat" ? c.bhk : ""].filter(Boolean).join(" · ") || "—"}</td>
-                  <td className="px-2 py-2">{c.location || "—"}</td>
-                  <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{c.budget ? lakhs(c.budget) : "—"}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{c.sqft ? c.sqft.toLocaleString("en-IN") : "—"}</td>
-                  <td className="px-2 py-2 whitespace-nowrap">{c.status || "—"}</td>
-                  <td className="px-2 py-2">
-                    {c.call ? (
-                      <Badge variant="outline" className="gap-1.5">
-                        <span className={`size-2 rounded-full ${CALL_COLOURS[c.call] ?? "bg-muted-foreground"}`} />
-                        {c.call}
-                      </Badge>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-2 py-2 whitespace-nowrap">{c.agent || "—"}</td>
-                  <td className="max-w-64 px-2 py-2 text-muted-foreground">{c.notes}</td>
-                </tr>
-              ))}
+              {sorted.map((c) => {
+                const d = c.followUp ? daysFromToday(c.followUp, today) : null;
+                const urgent = d !== null && d <= 1 && isOpen(c);
+                return (
+                  <tr key={c.sno} className="border-t align-top">
+                    <td className="px-2 py-2 font-medium">{c.name}</td>
+                    <td className="px-2 py-2">
+                      <CallBadge call={c.call} />
+                    </td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`}>{c.phone}</a> : "—"}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{wants(c) || "—"}</td>
+                    <td className="px-2 py-2">{c.location || "—"}</td>
+                    <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{c.budget ? lakhs(c.budget) : "—"}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{c.sqft ? c.sqft.toLocaleString("en-IN") : "—"}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">
+                      {c.followUp ? (
+                        <>
+                          {fmtDate(c.followUp)}
+                          {isOpen(c) && (
+                            <span className={`block text-xs ${d! < 0 ? "text-red-600" : urgent ? "text-orange-600" : "text-muted-foreground"}`}>{relDay(d!)}</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">Not set</span>
+                      )}
+                    </td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.status || "—"}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.agent || "—"}</td>
+                    <td className="max-w-64 px-2 py-2 text-muted-foreground">{c.notes}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function CallBadge({ call }: { call: string }) {
+  if (!call) return <span className="text-xs text-muted-foreground">Not set</span>;
+  return (
+    <Badge variant="outline" className="gap-1.5">
+      <span className={`size-2 rounded-full ${CALL_COLOURS[call] ?? "bg-muted-foreground"}`} />
+      {call}
+    </Badge>
   );
 }

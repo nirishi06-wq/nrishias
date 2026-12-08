@@ -27,6 +27,7 @@ export type Customer = {
   sqft: number | null;
   status: string;
   call: string;
+  followUp: string | null; // yyyy-mm-dd
   agent: string;
   notes: string;
 };
@@ -173,6 +174,7 @@ export function toCustomers(grid: string[][]): Customer[] {
       sqft: toNumber(col(r, "sqft")),
       status: col(r, "status"),
       call: col(r, "calltype"),
+      followUp: toISODate(col(r, "followupdate", "followup", "nextfollowup")),
       agent: col(r, "handledby", "agent"),
       notes: col(r, "notes"),
     });
@@ -227,3 +229,13 @@ export function countBy(items: Customer[], key: (c: Customer) => string | null |
 }
 
 export const isOpen = (c: Customer) => c.status !== "Closed" && c.status !== "Lost";
+
+/** Today's date in Chennai (the server runs on UTC), as yyyy-mm-dd. */
+export function todayIST(now = new Date()) {
+  return new Date(now.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/** Whole days from today (IST) to an ISO date: 0 = today, 1 = tomorrow, -2 = two days ago. */
+export function daysFromToday(iso: string, today = todayIST()) {
+  return Math.round((Date.parse(iso) - Date.parse(today)) / 86_400_000);
+}
