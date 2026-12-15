@@ -73,7 +73,7 @@ async function Gate({ searchParams }: { searchParams: PageProps<"/dashboard">["s
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl font-semibold sm:text-3xl">Customers dashboard</h1>
-          <p className="text-sm text-muted-foreground">Live from the “Customers” Google Sheet.</p>
+          <p className="text-sm text-muted-foreground">Live from the “Customers” Google Sheet. Edits show here within a few seconds.</p>
         </div>
         <div className="flex items-center gap-2">
           {result.ok && <AutoRefresh fetchedAt={result.fetchedAt.toISOString()} />}
