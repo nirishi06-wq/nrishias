@@ -183,7 +183,7 @@ export function toCustomers(grid: string[][]): Customer[] {
 }
 
 // ── Summaries ────────────────────────────────────────────────────────────────
-export const TYPES = ["Flat", "Individual house", "Plot", "Rent", "Lease"];
+export const TYPES = ["Flat", "Individual house", "Plot", "Lease", "Rent"];
 
 /** "RENT", "rent " or "flat" typed by hand reads as the dropdown's own spelling. */
 const typeName = (raw: string) => TYPES.find((t) => t.toLowerCase() === raw.trim().toLowerCase()) ?? raw;
