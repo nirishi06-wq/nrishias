@@ -136,6 +136,13 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
       (!filters.call || c.call === filters.call) &&
       (!q || [c.name, c.phone, c.location, c.agent, c.notes].some((s) => s.toLowerCase().includes(q))),
   );
+  // The full list takes every row, cold calls included; the call filter does not apply to it.
+  const everyone = all.filter(
+    (c) =>
+      (!filters.type || c.type === filters.type) &&
+      (!filters.loc || c.location === filters.loc) &&
+      (!q || [c.name, c.phone, c.location, c.agent, c.notes].some((s) => s.toLowerCase().includes(q))),
+  );
   const locations = [...new Set(active.map((c) => c.location).filter(Boolean))].sort();
   const types = [...new Set([...TYPES, ...active.map((c) => c.type).filter(Boolean)])];
   const avgBudget = avg(rows.map((c) => c.budget));
@@ -222,6 +229,8 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
 
       <CustomerList rows={rows} total={active.length} today={today} />
 
+      <AllEntries rows={everyone} total={all.length} />
+
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Bars title="Property type" data={countBy(rows, (c) => c.type, TYPES)} />
         <Bars title="Call type" data={countBy(rows, (c) => c.call, HOT_WARM)} tone="call" />
@@ -235,10 +244,10 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
       </section>
 
       <p className="text-center text-xs text-muted-foreground">
-        {coldCount > 0 && `${coldCount} cold call${coldCount === 1 ? " is" : "s are"} hidden. `}
+        {coldCount > 0 && `${coldCount} cold call${coldCount === 1 ? " is" : "s are"} left out of the counts and charts, and listed under All entries. `}
         {via === "published"
           ? "Read from the published copy of the sheet; Google can take up to 5 minutes to publish an edit."
-          : "Read straight from Google Sheets; updates every minute."}
+          : "Read straight from Google Sheets; updates every few seconds."}
       </p>
     </>
   );
@@ -466,6 +475,64 @@ function CustomerList({ rows, total, today }: { rows: Customer[]; total: number;
               })}
             </tbody>
           </table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Every row of the sheet, newest entry first, with all its columns. */
+function AllEntries({ rows, total }: { rows: Customer[]; total: number }) {
+  const sorted = [...rows].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.sno - a.sno);
+  const cols = ["S.No", "Date", "Customer", "Phone", "Property type", "BHK", "Location", "Budget", "Sq ft", "Status", "Call", "Follow-up", "Handled by", "Notes"];
+  return (
+    <Card id="all-entries" className="gap-3">
+      <CardHeader>
+        <CardTitle className="text-base">
+          All entries{" "}
+          <span className="font-normal text-muted-foreground">({rows.length === total ? total : `${rows.length} of ${total}`})</span>
+        </CardTitle>
+        <CardDescription>Everything in the Customers sheet, hot, warm, cold and closed. Newest entry first.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {sorted.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{total === 0 ? "The sheet has no entries yet." : "No entries match."}</p>
+        ) : (
+          <div className="max-h-[36rem] overflow-auto rounded-md border">
+            <table className="w-full min-w-[72rem] text-sm">
+              <thead className="sticky top-0 z-10 bg-muted">
+                <tr className="text-left text-muted-foreground">
+                  {cols.map((h) => (
+                    <th key={h} className="px-2 py-2 font-medium whitespace-nowrap">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((c) => (
+                  <tr key={c.sno} className="border-t align-top">
+                    <td className="px-2 py-2 text-muted-foreground tabular-nums">{c.sno}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.date ? fmtDate(c.date) : "—"}</td>
+                    <td className="px-2 py-2 font-medium whitespace-nowrap">{c.name}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`}>{c.phone}</a> : "—"}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.type || "—"}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.bhk || "—"}</td>
+                    <td className="px-2 py-2">{c.location || "—"}</td>
+                    <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{c.budget ? lakhs(c.budget) : "—"}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{c.sqft ? c.sqft.toLocaleString("en-IN") : "—"}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.status || "—"}</td>
+                    <td className="px-2 py-2">
+                      <CallBadge call={c.call} />
+                    </td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.followUp ? fmtDate(c.followUp) : "—"}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.agent || "—"}</td>
+                    <td className="max-w-72 px-2 py-2 text-muted-foreground">{c.notes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </CardContent>
     </Card>
