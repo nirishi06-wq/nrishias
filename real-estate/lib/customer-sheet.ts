@@ -167,7 +167,7 @@ export function toCustomers(grid: string[][]): Customer[] {
       date: toISODate(col(r, "date")),
       name,
       phone: col(r, "phone"),
-      type: col(r, "propertytype"),
+      type: typeName(col(r, "propertytype")),
       bhk: col(r, "bhk"),
       location: col(r, "location"),
       budget: toLakhs(col(r, "budgetlakhs", "budget")),
@@ -183,7 +183,10 @@ export function toCustomers(grid: string[][]): Customer[] {
 }
 
 // ── Summaries ────────────────────────────────────────────────────────────────
-export const TYPES = ["Flat", "Individual house", "Plot"];
+export const TYPES = ["Flat", "Individual house", "Plot", "Rent"];
+
+/** "RENT", "rent " or "flat" typed by hand reads as the dropdown's own spelling. */
+const typeName = (raw: string) => TYPES.find((t) => t.toLowerCase() === raw.trim().toLowerCase()) ?? raw;
 export const BHKS = ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"];
 export const CALLS = ["Hot", "Warm", "Cold"];
 export const STATUSES = ["New", "Contacted", "Site visit", "Negotiation", "Closed", "Lost"];

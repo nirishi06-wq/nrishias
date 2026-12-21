@@ -122,7 +122,7 @@ const fmtDate = (iso: string) =>
   new Date(iso + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const relDay = (d: number) => (d < 0 ? `${-d} day${d === -1 ? "" : "s"} overdue` : d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`);
 /** "Flat · 2 BHK" — what the customer is looking for. */
-const wants = (c: Customer) => [c.type, c.type === "Flat" ? c.bhk : ""].filter(Boolean).join(" · ");
+const wants = (c: Customer) => [c.type, c.type === "Flat" || c.type === "Rent" ? c.bhk : ""].filter(Boolean).join(" · ");
 
 function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; via: "api" | "csv" | "published" }) {
   // Cold calls are left out of the dashboard entirely.
