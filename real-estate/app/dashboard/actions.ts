@@ -23,7 +23,9 @@ export async function dashboardSignIn(_prev: DashLoginState, formData: FormData)
     path: "/dashboard",
     maxAge: 60 * 60 * 24 * 30,
   });
-  redirect("/dashboard");
+  // Back to the dashboard page the sign-in started from, never anywhere else.
+  const next = String(formData.get("next") ?? "");
+  redirect(/^\/dashboard(\/[a-z-]+)?$/.test(next) ? next : "/dashboard");
 }
 
 export async function dashboardSignOut() {

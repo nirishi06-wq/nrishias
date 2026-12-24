@@ -28,6 +28,7 @@ export type Customer = {
   status: string;
   call: string;
   followUp: string | null; // yyyy-mm-dd
+  followUpTime: string | null; // "HH:MM", 24-hour
   agent: string;
   notes: string;
 };
@@ -134,6 +135,23 @@ export function toISODate(raw: string | undefined): string | null {
   return null;
 }
 
+/** "6:30 PM", "6 pm", "6.30pm", "18:30" or "18:30:00" → "18:30". Anything else → null. */
+export function toTime(raw: string | undefined): string | null {
+  const m = (raw ?? "").trim().toLowerCase().match(/^(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*(a\.?m\.?|p\.?m\.?)?$/);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (m[3]?.startsWith("p") && h < 12) h += 12;
+  if (m[3]?.startsWith("a") && h === 12) h = 0;
+  return h < 24 && min < 60 ? `${p2(h)}:${p2(min)}` : null;
+}
+
+/** "18:30" → "6:30 pm". */
+export function fmtTime(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${p2(m)} ${h < 12 ? "am" : "pm"}`;
+}
+
 function toNumber(raw: string | undefined): number | null {
   const s = (raw ?? "").trim();
   if (!/\d/.test(s)) return null;
@@ -175,6 +193,7 @@ export function toCustomers(grid: string[][]): Customer[] {
       status: col(r, "status"),
       call: col(r, "calltype"),
       followUp: toISODate(col(r, "followupdate", "followup", "nextfollowup")),
+      followUpTime: toTime(col(r, "followuptime", "time")),
       agent: col(r, "handledby", "agent"),
       notes: col(r, "notes"),
     });
@@ -250,7 +269,7 @@ export function followUpGroups(customers: Customer[], today = todayIST()) {
   const due = customers
     .filter((c) => c.call !== "Cold" && isOpen(c) && c.followUp)
     .map((c) => ({ c, d: daysFromToday(c.followUp!, today) }))
-    .sort((a, b) => a.d - b.d || (a.c.call === "Hot" ? -1 : 1));
+    .sort((a, b) => a.d - b.d || (a.c.followUpTime ?? "99").localeCompare(b.c.followUpTime ?? "99") || (a.c.call === "Hot" ? -1 : 1));
   return {
     overdue: due.filter((x) => x.d < 0),
     today: due.filter((x) => x.d === 0),

@@ -5,7 +5,8 @@ import { LogOut, MessageCircle, Phone, Search } from "lucide-react";
 
 import { dashboardSignOut } from "@/app/dashboard/actions";
 import { AutoRefresh, DashboardLogin } from "@/components/dashboard/client";
-import { Badge } from "@/components/ui/badge";
+import { DashboardNav } from "@/components/dashboard/nav";
+import { CALL_COLOURS, CallBadge, fmtDate, fmtWhen, followUpText, lakhs, relDay, waNumber, wants } from "@/components/dashboard/parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -85,6 +86,11 @@ async function Gate({ searchParams }: { searchParams: PageProps<"/dashboard">["s
         </div>
       </header>
 
+      <DashboardNav
+        current="/dashboard"
+        followUpsDue={result.ok ? result.customers.filter((c) => c.followUp && isOpen(c) && daysFromToday(c.followUp, todayIST()) <= 0).length : 0}
+      />
+
       {result.ok ? (
         <Dashboard all={result.customers} filters={filters} via={result.via} />
       ) : (
@@ -112,17 +118,11 @@ function NotConnected({ reason, message }: { reason: string; message: string }) 
 }
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
-const lakhs = (n: number) => (n >= 100 ? `₹${(n / 100).toFixed(2).replace(/\.?0+$/, "")} Cr` : `₹${Math.round(n)} L`);
 const avg = (xs: (number | null)[]) => {
   const v = xs.filter((x): x is number => x !== null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
 const HOT_WARM = ["Hot", "Warm"];
-const fmtDate = (iso: string) =>
-  new Date(iso + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const relDay = (d: number) => (d < 0 ? `${-d} day${d === -1 ? "" : "s"} overdue` : d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`);
-/** "Flat · 2 BHK" — what the customer is looking for. */
-const wants = (c: Customer) => [c.type, ["Flat", "Rent", "Lease"].includes(c.type) ? c.bhk : ""].filter(Boolean).join(" · ");
 
 function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; via: "api" | "csv" | "published" }) {
   // Cold calls are left out of the dashboard entirely.
@@ -231,7 +231,7 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
 
       <AllEntries rows={everyone} total={all.length} />
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
         <Bars title="Property type" data={countBy(rows, (c) => c.type, TYPES)} />
         <Bars title="Call type" data={countBy(rows, (c) => c.call, HOT_WARM)} tone="call" />
         <Bars title="BHK (flats only)" data={countBy(flats, (c) => c.bhk, BHKS)} />
@@ -282,15 +282,8 @@ function FollowUpColumn({ title, hint, tone, items }: { title: string; hint: str
 }
 
 function FollowUpCard({ c, d }: { c: Customer; d: number }) {
-  const digits = c.phone.replace(/\D/g, "");
-  const wa = digits.length === 10 ? `91${digits}` : digits;
-  const first = c.name.split(/\s+/)[0];
-  const who = c.agent ? `${c.agent} from 5 Star Real Estate` : "5 Star Real Estate";
-  const about = [wants(c), c.location && `in ${c.location}`].filter(Boolean).join(" ") || "property";
-  const text =
-    d === 1
-      ? `Hi ${first}, this is ${who}. Just a reminder that I'll call you tomorrow about the ${about} you're looking for.`
-      : `Hi ${first}, this is ${who}, following up as promised about the ${about} you're looking for. Is now a good time to talk?`;
+  const wa = waNumber(c.phone);
+  const text = followUpText(c, d);
   const details = [
     wants(c),
     c.location,
@@ -306,12 +299,12 @@ function FollowUpCard({ c, d }: { c: Customer; d: number }) {
       </div>
       <p className="mt-1 text-muted-foreground">{details.join(" · ") || "No requirements filled in"}</p>
       <p className="mt-1 text-xs">
-        <span className={d < 0 ? "font-medium text-red-600" : ""}>{fmtDate(c.followUp!)}</span>
+        <span className={d < 0 ? "font-medium text-red-600" : ""}>{fmtWhen(c)}</span>
         {d < 0 && ` · ${relDay(d)}`}
         {c.agent && <span className="text-muted-foreground"> · {c.agent}</span>}
       </p>
       {c.notes && <p className="mt-1 text-xs text-muted-foreground italic">{c.notes}</p>}
-      {digits ? (
+      {wa ? (
         <div className="mt-2 flex gap-2">
           <Button size="sm" variant="outline" asChild>
             <a href={`tel:+${wa}`}>
@@ -331,7 +324,6 @@ function FollowUpCard({ c, d }: { c: Customer; d: number }) {
   );
 }
 
-const CALL_COLOURS: Record<string, string> = { Hot: "bg-red-500", Warm: "bg-amber-500", Cold: "bg-sky-500" };
 
 function Bars({ title, data, tone }: { title: string; data: Count[]; tone?: "call" }) {
   const max = Math.max(1, ...data.map((d) => d.n));
@@ -458,7 +450,7 @@ function CustomerList({ rows, total, today }: { rows: Customer[]; total: number;
                     <td className="px-2 py-2 whitespace-nowrap">
                       {c.followUp ? (
                         <>
-                          {fmtDate(c.followUp)}
+                          {fmtWhen(c)}
                           {isOpen(c) && (
                             <span className={`block text-xs ${d! < 0 ? "text-red-600" : urgent ? "text-orange-600" : "text-muted-foreground"}`}>{relDay(d!)}</span>
                           )}
@@ -525,7 +517,7 @@ function AllEntries({ rows, total }: { rows: Customer[]; total: number }) {
                     <td className="px-2 py-2">
                       <CallBadge call={c.call} />
                     </td>
-                    <td className="px-2 py-2 whitespace-nowrap">{c.followUp ? fmtDate(c.followUp) : "—"}</td>
+                    <td className="px-2 py-2 whitespace-nowrap">{c.followUp ? fmtWhen(c) : "—"}</td>
                     <td className="px-2 py-2 whitespace-nowrap">{c.agent || "—"}</td>
                     <td className="max-w-72 px-2 py-2 text-muted-foreground">{c.notes}</td>
                   </tr>
@@ -539,12 +531,3 @@ function AllEntries({ rows, total }: { rows: Customer[]; total: number }) {
   );
 }
 
-function CallBadge({ call }: { call: string }) {
-  if (!call) return <span className="text-xs text-muted-foreground">Not set</span>;
-  return (
-    <Badge variant="outline" className="gap-1.5">
-      <span className={`size-2 rounded-full ${CALL_COLOURS[call] ?? "bg-muted-foreground"}`} />
-      {call}
-    </Badge>
-  );
-}
