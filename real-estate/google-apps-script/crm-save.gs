@@ -97,9 +97,15 @@ function update(body) {
     throw new Error(k + " can't be changed from the dashboard.");
   });
   writes.forEach(function (w) {
-    const cell = sh.getRange(row, col(w.k));
-    cell.setValue(w.value);
-    if (w.format) cell.setNumberFormat(w.format);
+    sh.getRange(row, col(w.k)).setValue(w.value);
+  });
+  // Format dates and times where the sheet allows it. Typed columns of a Google Sheets
+  // Table format themselves and refuse a format from a script, so skip those.
+  writes.forEach(function (w) {
+    if (!w.format) return;
+    try {
+      sh.getRange(row, col(w.k)).setNumberFormat(w.format);
+    } catch (err) {}
   });
 
   if (body.note) {
