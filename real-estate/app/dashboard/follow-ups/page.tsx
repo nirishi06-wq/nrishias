@@ -6,7 +6,7 @@ import { LogOut, MessageCircle, Phone, Search } from "lucide-react";
 import { dashboardSignOut } from "@/app/dashboard/actions";
 import { AutoRefresh, DashboardLogin } from "@/components/dashboard/client";
 import { DashboardNav } from "@/components/dashboard/nav";
-import { CallBadge, fmtDate, followUpText, lakhs, relDay, waNumber, wants } from "@/components/dashboard/parts";
+import { CallBadge, SiteVisitBadge, fmtDate, followUpText, lakhs, relDay, waNumber, wants } from "@/components/dashboard/parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -204,7 +204,7 @@ function FollowUps({ all, filters, today }: { all: Customer[]; filters: Filters;
   );
 }
 
-const COLUMNS = ["Follow-up", "Time", "Call type", "Customer", "Phone", "Location", "Looking for", "Budget", "Sq ft", "Status", "Handled by", "Notes", "Entered on", ""];
+const COLUMNS = ["Follow-up", "Time", "Call type", "Customer", "Phone", "Location", "Looking for", "Budget", "Sq ft", "Status", "Site visit", "Handled by", "Notes", "Entered on", ""];
 
 function Group({ id, title, hint, tone, items }: { id: string; title: string; hint: string; tone: string; items: Item[] }) {
   return (
@@ -254,6 +254,9 @@ function Group({ id, title, hint, tone, items }: { id: string; title: string; hi
                   <td className="px-1.5 py-2 text-right whitespace-nowrap tabular-nums">{c.budget ? lakhs(c.budget) : "—"}</td>
                   <td className="px-1.5 py-2 text-right tabular-nums">{c.sqft ? c.sqft.toLocaleString("en-IN") : "—"}</td>
                   <td className="px-1.5 py-2 whitespace-nowrap">{c.status || "—"}</td>
+                  <td className="px-1.5 py-2">
+                    <SiteVisitBadge c={c} empty="—" />
+                  </td>
                   <td className="px-1.5 py-2 whitespace-nowrap">{c.agent || "—"}</td>
                   <td className="max-w-52 min-w-28 px-1.5 py-2 text-muted-foreground">{c.notes}</td>
                   <td className="px-1.5 py-2 text-muted-foreground">{c.date ? fmtDate(c.date) : "—"}</td>
@@ -277,6 +280,8 @@ function FollowUpCard({ item: { c, d }, tone }: { item: Item; tone: string }) {
     ["Budget", c.budget ? lakhs(c.budget) : ""],
     ["Sq ft", c.sqft ? c.sqft.toLocaleString("en-IN") : ""],
     ["Status", c.status],
+    ["Site visit", [c.siteVisit, c.siteVisit !== "Not yet" && c.siteVisitDate ? fmtDate(c.siteVisitDate) : ""].filter(Boolean).join(" · ")],
+    ["Visit feedback", c.visitFeedback],
     ["Handled by", c.agent],
     ["Phone", c.phone],
     ["Entered on", c.date ? fmtDate(c.date) : ""],

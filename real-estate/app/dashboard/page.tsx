@@ -6,7 +6,7 @@ import { LogOut, MessageCircle, Phone, Search } from "lucide-react";
 import { dashboardSignOut } from "@/app/dashboard/actions";
 import { AutoRefresh, DashboardLogin } from "@/components/dashboard/client";
 import { DashboardNav } from "@/components/dashboard/nav";
-import { CALL_COLOURS, CallBadge, fmtDate, fmtWhen, followUpText, lakhs, relDay, waNumber, wants } from "@/components/dashboard/parts";
+import { CALL_COLOURS, CallBadge, SiteVisitBadge, fmtDate, fmtWhen, followUpText, lakhs, relDay, waNumber, wants } from "@/components/dashboard/parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import {
   BHKS,
   BUDGETS,
+  SITE_VISITS,
   SIZES,
   STATUSES,
   TYPES,
@@ -23,6 +24,7 @@ import {
   followUpGroups,
   isOpen,
   loadCustomers,
+  parseLastUpdated,
   sizeBand,
   todayIST,
   type Count,
@@ -227,6 +229,8 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
         )}
       </section>
 
+      <SiteVisits rows={everyone} today={today} />
+
       <CustomerList rows={rows} total={active.length} today={today} />
 
       <AllEntries rows={everyone} total={all.length} />
@@ -238,6 +242,7 @@ function Dashboard({ all, filters, via }: { all: Customer[]; filters: Filters; v
         <Bars title="Budget" data={countBy(rows, (c) => budgetBand(c.budget), BUDGETS)} />
         <Bars title="Size (sq ft)" data={countBy(rows, (c) => sizeBand(c.sqft), SIZES)} />
         <Bars title="Status" data={countBy(rows, (c) => c.status, STATUSES)} />
+        <Bars title="Site visits" data={countBy(rows, (c) => c.siteVisit, SITE_VISITS)} />
         <Bars title="Top locations" data={countBy(rows, (c) => c.location, [], 10)} />
         <Bars title="Handled by" data={countBy(rows, (c) => c.agent, [], 10)} />
         <Matrix rows={rows} />
@@ -324,6 +329,110 @@ function FollowUpCard({ c, d }: { c: Customer; d: number }) {
   );
 }
 
+// ── Site visits ──────────────────────────────────────────────────────────────
+function SiteVisits({ rows, today }: { rows: Customer[]; today: string }) {
+  const coming = rows
+    .filter((c) => c.siteVisit === "Scheduled" && isOpen(c))
+    .sort((a, b) => (a.siteVisitDate ?? "9999").localeCompare(b.siteVisitDate ?? "9999"));
+  const visited = rows.filter((c) => c.siteVisit === "Visited").sort((a, b) => (b.siteVisitDate ?? "").localeCompare(a.siteVisitDate ?? ""));
+  const updates = rows
+    .map((c) => ({ c, u: parseLastUpdated(c.lastUpdated) }))
+    .filter((x): x is { c: Customer; u: { at: string; by: string } } => x.u !== null)
+    .sort((a, b) => b.u.at.localeCompare(a.u.at))
+    .slice(0, 8);
+  const SHOW = 8;
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-serif text-xl font-semibold">Site visits</h2>
+        <p className="text-xs text-muted-foreground">Updated by the team from the employee dashboard, or typed in the sheet.</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
+        <Card className="gap-3 border-t-4 border-t-sky-400">
+          <CardHeader>
+            <CardTitle className="flex items-baseline justify-between text-base">
+              Coming up <span className="text-sm font-normal text-muted-foreground tabular-nums">{coming.length}</span>
+            </CardTitle>
+            <CardDescription>Scheduled, soonest first</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {coming.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No site visits scheduled.</p>
+            ) : (
+              coming.slice(0, SHOW).map((c) => {
+                const d = c.siteVisitDate ? daysFromToday(c.siteVisitDate, today) : null;
+                return (
+                  <div key={c.sno} className="rounded-lg border bg-background p-3 text-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-medium">{c.name}</p>
+                      <CallBadge call={c.call} />
+                    </div>
+                    <p className={`mt-1 text-xs ${d !== null && d < 0 ? "font-medium text-red-600" : ""}`}>
+                      {c.siteVisitDate ? `${fmtDate(c.siteVisitDate)} · ${d! < 0 ? "date passed, not marked visited" : relDay(d!)}` : "No date set"}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">{[wants(c), c.location, c.agent].filter(Boolean).join(" · ")}</p>
+                  </div>
+                );
+              })
+            )}
+            {coming.length > SHOW && <p className="text-xs text-muted-foreground">And {coming.length - SHOW} more.</p>}
+          </CardContent>
+        </Card>
+        <Card className="gap-3 border-t-4 border-t-emerald-500">
+          <CardHeader>
+            <CardTitle className="flex items-baseline justify-between text-base">
+              Visited <span className="text-sm font-normal text-muted-foreground tabular-nums">{visited.length}</span>
+            </CardTitle>
+            <CardDescription>Latest first, with the agent&apos;s feedback</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {visited.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No visits marked as done yet.</p>
+            ) : (
+              visited.slice(0, SHOW).map((c) => (
+                <div key={c.sno} className="rounded-lg border bg-background p-3 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-medium">{c.name}</p>
+                    <CallBadge call={c.call} />
+                  </div>
+                  <p className="mt-1 text-xs">
+                    {c.siteVisitDate ? fmtDate(c.siteVisitDate) : "Date not set"}
+                    {c.followUp && isOpen(c) ? ` · next follow-up ${fmtWhen(c)}` : ""}
+                  </p>
+                  {c.visitFeedback && <p className="mt-1 text-xs text-muted-foreground italic">{c.visitFeedback}</p>}
+                </div>
+              ))
+            )}
+            {visited.length > SHOW && <p className="text-xs text-muted-foreground">And {visited.length - SHOW} more, in All entries below.</p>}
+          </CardContent>
+        </Card>
+        <Card className="gap-3 border-t-4 border-t-slate-300 md:col-span-2 xl:col-span-1">
+          <CardHeader>
+            <CardTitle className="text-base">Latest updates</CardTitle>
+            <CardDescription>Saved from the employee dashboard</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {updates.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing saved from the employee dashboard yet.</p>
+            ) : (
+              updates.map(({ c }) => (
+                <div key={c.sno} className="flex items-start justify-between gap-3 border-b pb-2 text-sm last:border-0">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{c.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {[c.siteVisit && c.siteVisit !== "Not yet" ? c.siteVisit : "", c.status, c.followUp ? `follow-up ${fmtWhen(c)}` : ""].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-right text-xs text-muted-foreground">{c.lastUpdated}</span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </section>
+  );
+}
 
 function Bars({ title, data, tone }: { title: string; data: Count[]; tone?: "call" }) {
   const max = Math.max(1, ...data.map((d) => d.n));
@@ -422,10 +531,10 @@ function CustomerList({ rows, total, today }: { rows: Customer[]; total: number;
         {sorted.length === 0 ? (
           <p className="text-sm text-muted-foreground">No hot or warm customers match.</p>
         ) : (
-          <table className="w-full min-w-[60rem] text-sm">
+          <table className="w-full min-w-[66rem] text-sm">
             <thead>
               <tr className="text-left text-muted-foreground">
-                {["Customer", "Call", "Phone", "Wants", "Location", "Budget", "Sq ft", "Follow-up", "Status", "Handled by", "Notes"].map((h) => (
+                {["Customer", "Call", "Phone", "Wants", "Location", "Budget", "Sq ft", "Follow-up", "Site visit", "Status", "Handled by", "Notes"].map((h) => (
                   <th key={h} className="px-2 py-1.5 font-medium whitespace-nowrap">
                     {h}
                   </th>
@@ -459,6 +568,9 @@ function CustomerList({ rows, total, today }: { rows: Customer[]; total: number;
                         <span className="text-muted-foreground">Not set</span>
                       )}
                     </td>
+                    <td className="px-2 py-2">
+                      <SiteVisitBadge c={c} empty="—" />
+                    </td>
                     <td className="px-2 py-2 whitespace-nowrap">{c.status || "—"}</td>
                     <td className="px-2 py-2 whitespace-nowrap">{c.agent || "—"}</td>
                     <td className="max-w-64 px-2 py-2 text-muted-foreground">{c.notes}</td>
@@ -476,7 +588,7 @@ function CustomerList({ rows, total, today }: { rows: Customer[]; total: number;
 /** Every row of the sheet, newest entry first, with all its columns. */
 function AllEntries({ rows, total }: { rows: Customer[]; total: number }) {
   const sorted = [...rows].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || b.sno - a.sno);
-  const cols = ["S.No", "Date", "Customer", "Phone", "Property type", "BHK", "Location", "Budget", "Sq ft", "Status", "Call", "Follow-up", "Handled by", "Notes"];
+  const cols = ["S.No", "Date", "Customer", "Phone", "Property type", "BHK", "Location", "Budget", "Sq ft", "Status", "Call", "Follow-up", "Site visit", "Visit feedback", "Handled by", "Notes", "Last updated"];
   return (
     <Card id="all-entries" className="gap-3">
       <CardHeader>
@@ -491,7 +603,7 @@ function AllEntries({ rows, total }: { rows: Customer[]; total: number }) {
           <p className="text-sm text-muted-foreground">{total === 0 ? "The sheet has no entries yet." : "No entries match."}</p>
         ) : (
           <div className="max-h-[36rem] overflow-auto rounded-md border">
-            <table className="w-full min-w-[72rem] text-sm">
+            <table className="w-full min-w-[96rem] text-sm">
               <thead className="sticky top-0 z-10 bg-muted">
                 <tr className="text-left text-muted-foreground">
                   {cols.map((h) => (
@@ -518,8 +630,13 @@ function AllEntries({ rows, total }: { rows: Customer[]; total: number }) {
                       <CallBadge call={c.call} />
                     </td>
                     <td className="px-2 py-2 whitespace-nowrap">{c.followUp ? fmtWhen(c) : "—"}</td>
+                    <td className="px-2 py-2">
+                      <SiteVisitBadge c={c} empty="—" />
+                    </td>
+                    <td className="max-w-60 min-w-40 px-2 py-2 text-muted-foreground">{c.visitFeedback}</td>
                     <td className="px-2 py-2 whitespace-nowrap">{c.agent || "—"}</td>
                     <td className="max-w-72 px-2 py-2 text-muted-foreground">{c.notes}</td>
+                    <td className="px-2 py-2 text-xs whitespace-nowrap text-muted-foreground">{c.lastUpdated}</td>
                   </tr>
                 ))}
               </tbody>

@@ -17,6 +17,7 @@ import { parseCsv } from "@/lib/spreadsheet";
 
 export type Customer = {
   sno: number;
+  row: number; // the row in the Google Sheet (1 is the header row)
   date: string | null; // yyyy-mm-dd
   name: string;
   phone: string;
@@ -31,6 +32,11 @@ export type Customer = {
   followUpTime: string | null; // "HH:MM", 24-hour
   agent: string;
   notes: string;
+  remark: string; // the "Reminder" column, where short remarks like "visited" get typed
+  siteVisit: string; // "Not yet" | "Scheduled" | "Visited" | ""
+  siteVisitDate: string | null; // yyyy-mm-dd
+  visitFeedback: string;
+  lastUpdated: string; // "02-Jan-27 6:30 PM · Jansi", written when the employee dashboard saves
 };
 
 export type SheetResult =
@@ -182,6 +188,7 @@ export function toCustomers(grid: string[][]): Customer[] {
     if (!name) return;
     out.push({
       sno: i + 1,
+      row: i + 2,
       date: toISODate(col(r, "date")),
       name,
       phone: col(r, "phone"),
@@ -196,6 +203,11 @@ export function toCustomers(grid: string[][]): Customer[] {
       followUpTime: toTime(col(r, "followuptime", "time")),
       agent: col(r, "handledby", "agent"),
       notes: col(r, "notes"),
+      remark: col(r, "reminder"),
+      siteVisit: siteVisitName(col(r, "sitevisit")),
+      siteVisitDate: toISODate(col(r, "sitevisitdate")),
+      visitFeedback: col(r, "visitfeedback"),
+      lastUpdated: col(r, "lastupdated"),
     });
   });
   return out;
@@ -209,6 +221,18 @@ const typeName = (raw: string) => TYPES.find((t) => t.toLowerCase() === raw.trim
 export const BHKS = ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"];
 export const CALLS = ["Hot", "Warm", "Cold"];
 export const STATUSES = ["New", "Contacted", "Site visit", "Negotiation", "Closed", "Lost"];
+export const SITE_VISITS = ["Not yet", "Scheduled", "Visited"];
+
+/** "visited" or "SCHEDULED" typed by hand reads as the dropdown's own spelling. */
+const siteVisitName = (raw: string) => SITE_VISITS.find((t) => t.toLowerCase() === raw.trim().toLowerCase()) ?? raw.trim();
+
+/** "02-Jan-27 6:30 PM · Jansi" → { at: "2027-01-02T18:30", by: "Jansi" }, for sorting the latest updates. */
+export function parseLastUpdated(raw: string): { at: string; by: string } | null {
+  const m = raw.match(/^(.+?)\s+(\d{1,2}:\d{2}\s*[ap]\.?m\.?)\s*(?:·\s*(.*))?$/i);
+  const date = m && toISODate(m[1]);
+  const time = m && toTime(m[2]);
+  return date && time ? { at: `${date}T${time}`, by: (m![3] ?? "").trim() } : null;
+}
 export const BUDGETS = ["Under ₹30 L", "₹30 – 50 L", "₹50 – 75 L", "₹75 L – 1 Cr", "₹1 – 1.5 Cr", "₹1.5 – 2 Cr", "₹2 Cr +"];
 export const SIZES = ["Under 800", "800 – 1,200", "1,200 – 1,800", "1,800 – 2,400", "2,400 +"];
 

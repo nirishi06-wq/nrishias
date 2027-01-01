@@ -44,3 +44,20 @@ export function CallBadge({ call }: { call: string }) {
     </Badge>
   );
 }
+
+const VISIT_TONES: Record<string, string> = {
+  Visited: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  Scheduled: "border-sky-300 bg-sky-50 text-sky-800",
+  "Not yet": "text-muted-foreground",
+};
+
+/** "Visited · 2 Jan", "Scheduled · Sat, 4 Jan" or "Not yet". Shows nothing when the column is empty. */
+export function SiteVisitBadge({ c, empty = null }: { c: Customer; empty?: React.ReactNode }) {
+  if (!c.siteVisit) return <>{empty}</>;
+  return (
+    <Badge variant="outline" className={`whitespace-nowrap ${VISIT_TONES[c.siteVisit] ?? ""}`}>
+      {c.siteVisit}
+      {c.siteVisitDate && c.siteVisit !== "Not yet" ? ` · ${fmtDate(c.siteVisitDate)}` : ""}
+    </Badge>
+  );
+}
