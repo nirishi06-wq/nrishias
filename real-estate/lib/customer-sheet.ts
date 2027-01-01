@@ -68,7 +68,8 @@ export async function loadCustomers(): Promise<SheetResult> {
       if (text.trimStart().startsWith("<")) throw new Error("The link gave a web page, not CSV. Publish the Customers tab as CSV.");
       // A "Publish to web" link (…/pub) lags a few minutes; an /export link is live.
       const via = /\/pub(html)?$/.test(new URL(url).pathname) ? "published" : "csv";
-      return { ok: true, customers: toCustomers(parseCsv(text)), via, fetchedAt: new Date() };
+      // Keep blank rows so each customer's position still matches its row in the sheet.
+      return { ok: true, customers: toCustomers(parseCsv(text, { keepBlankRows: true })), via, fetchedAt: new Date() };
     }
     return { ok: false, reason: "not_configured", message: "The Google Sheet is not connected yet." };
   } catch (e) {

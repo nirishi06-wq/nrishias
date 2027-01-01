@@ -123,8 +123,12 @@ export async function toXlsx(tables: Table[]) {
 
 // ─── Reading ──────────────────────────────────────────────────────────────────
 
-/** RFC 4180 CSV: quoted fields, escaped quotes, commas and newlines inside quotes. */
-export function parseCsv(text: string): string[][] {
+/**
+ * RFC 4180 CSV: quoted fields, escaped quotes, commas and newlines inside quotes.
+ * Blank lines are dropped unless keepBlankRows is set (needed when the line number
+ * must stay equal to the sheet's row number).
+ */
+export function parseCsv(text: string, { keepBlankRows = false } = {}): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -154,7 +158,7 @@ export function parseCsv(text: string): string[][] {
     row.push(field);
     rows.push(row);
   }
-  return rows.filter((r) => r.some((v) => v.trim() !== ""));
+  return keepBlankRows ? rows : rows.filter((r) => r.some((v) => v.trim() !== ""));
 }
 
 function cellText(v: ExcelJS.CellValue): string {
